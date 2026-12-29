@@ -1,19 +1,21 @@
 "use client";
 import Image from "next/image";
-import { ArrowDown, ArrowRight, ArrowUpRight, Leaf, Settings2, Globe2, Menu, X, MessageCircle, Send } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Leaf, Settings2, Globe2, Menu, X, MessageCircle, Send } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { copy, tr, news, values, type Lang } from "./content";
 
 import { ProductLineup, ProductComparison } from "./product-experience";
+import { careCopy, ContactPage, SupportPage, SupportMenu, contactHref, supportHref } from "./customer-care";
 
 const links = ["about","products","compare","news","contact"];
 const languages = [{id:"ko",label:"한국어"},{id:"en",label:"English"},{id:"vi",label:"Tiếng Việt"}] as const;
 type Message = { role: "user" | "assistant"; content: string };
 
-export default function MarineSite({view="home"}:{view?:"home"|"compare"}) {
+export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contact"|"support"}) {
   const isHome=view==="home";
   const [lang,setLang]=useState<Lang>("ko");
   const [menu,setMenu]=useState(false);
+  const [supportMenu,setSupportMenu]=useState(false);
   const [open,setOpen]=useState(false);
   const [messages,setMessages]=useState<Message[]>([]);
   const [question,setQuestion]=useState("");
@@ -25,8 +27,8 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"}) {
   useEffect(()=>{document.documentElement.lang=lang;},[lang]);
   useEffect(()=>{chatRef.current?.scrollTo({top:chatRef.current.scrollHeight,behavior:"smooth"});},[messages,busy,open]);
   const homeHref=(id:string)=>isHome?"#"+id:"/?lang="+lang+"#"+id;
-  const navHref=(id:string)=>id==="compare"?"/compare?lang="+lang:homeHref(id);
-  function chooseLanguage(value:Lang){setLang(value);localStorage.setItem("pharos-language",value);const url=new URL(location.href);url.searchParams.set("lang",value);history.replaceState({}, "",url);setMenu(false);}
+  const navHref=(id:string)=>id==="compare"?"/compare?lang="+lang:id==="contact"?contactHref(lang):homeHref(id);
+  function chooseLanguage(value:Lang){setLang(value);localStorage.setItem("pharos-language",value);const url=new URL(location.href);url.searchParams.set("lang",value);history.replaceState({}, "",url);setMenu(false);setSupportMenu(false);}
   async function send(e?:FormEvent, suggestion?:string){
     e?.preventDefault(); const content=(suggestion||question).trim();if(!content||busy)return;
     const next:Message[]=[...messages,{role:"user",content}];setMessages(next);setQuestion("");setBusy(true);setError(false);
@@ -40,9 +42,9 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"}) {
     <a className="skip-link" href="#main">{t(copy.skip)}</a>
     <header className="site-header"><div className="shell nav-shell">
       <a href={homeHref("top")} className="brand" onClick={()=>setMenu(false)}><Image src="/images/pharos-logo.png" alt="Pharos Marine" width={1567} height={336} className="brand-logo" priority unoptimized/></a>
-      <nav className="desktop-nav" aria-label="Navigation">{links.map((id,i)=><a key={id} href={navHref(id)}>{t(copy.nav[i])}</a>)}</nav>
-      <div className="nav-actions"><div className="language-control"><Globe2 size={17}/><select aria-label="Language" value={lang} onChange={e=>chooseLanguage(e.target.value as Lang)}>{languages.map(l=><option lang={l.id} value={l.id} key={l.id}>{l.label}</option>)}</select></div><button type="button" className="menu-toggle" aria-label={menu?"Close menu":"Open menu"} aria-expanded={menu} aria-controls="mobile-nav" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>
-      {menu&&<nav id="mobile-nav" className="mobile-nav">{links.map((id,i)=><a key={id} href={navHref(id)} onClick={()=>setMenu(false)}>{t(copy.nav[i])}<ArrowRight size={16}/></a>)}</nav>}
+      <nav className="desktop-nav" aria-label="Navigation">{links.map((id,i)=><a key={id} href={navHref(id)}>{t(copy.nav[i])}</a>)}<div className="nav-support" onMouseEnter={()=>setSupportMenu(true)} onMouseLeave={()=>setSupportMenu(false)} onKeyDown={e=>{if(e.key==="Escape")setSupportMenu(false);}}><a href={supportHref(lang)}>{t(careCopy.support)}</a><button type="button" className="support-menu-toggle" aria-label={t(careCopy.support)} aria-expanded={supportMenu} aria-controls="desktop-support-menu" onClick={()=>setSupportMenu(v=>!v)}><ChevronDown size={14}/></button>{supportMenu&&<SupportMenu lang={lang} onClose={()=>setSupportMenu(false)}/>}</div></nav>
+      <div className="nav-actions"><a className="nav-official" href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)}<ArrowUpRight size={14}/></a><div className="language-control"><Globe2 size={17}/><select aria-label="Language" value={lang} onChange={e=>chooseLanguage(e.target.value as Lang)}>{languages.map(l=><option lang={l.id} value={l.id} key={l.id}>{l.label}</option>)}</select></div><button type="button" className="menu-toggle" aria-label={menu?"Close menu":"Open menu"} aria-expanded={menu} aria-controls="mobile-nav" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>
+      {menu&&<nav id="mobile-nav" className="mobile-nav">{links.map((id,i)=><a key={id} href={navHref(id)} onClick={()=>setMenu(false)}>{t(copy.nav[i])}<ArrowRight size={16}/></a>)}<a href={supportHref(lang)} onClick={()=>setMenu(false)}>{t(careCopy.support)}<ArrowRight size={16}/></a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)}<ArrowUpRight size={16}/></a></nav>}
     </div></header>
     <main id="main">
       {isHome?<><section className="hero" id="top"><div className="hero-image" aria-hidden="true"/><div className="hero-overlay"/><div className="shell hero-inner">
@@ -57,10 +59,10 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"}) {
         <div className="value-grid">{values.map((v,i)=>{const Icon=[Leaf,Settings2,Globe2][i];return <div className="value-card" key={i}><Icon size={28} strokeWidth={1.5}/><h3>{t(v.title)}</h3><p>{t(v.body)}</p></div>})}</div>
       </section>
       <section id="news" className="section tint"><div className="shell"><p className="eyebrow">FIELD NOTES</p><h2>{t(copy.newsTitle)}</h2><div className="news-list">{news.map(n=><a key={n.url} href={n.url} target="_blank" rel="noreferrer"><time dateTime={n.date}>{n.date}</time><strong>{t(n.title)}</strong><small>{n.publisher}</small><ArrowUpRight size={19}/></a>)}</div></div></section>
-      <section id="contact" className="section contact"><div className="shell contact-grid"><div><p className="eyebrow">CONTACT</p><h2>{t(copy.contactTitle)}</h2><p className="body-copy">{t(copy.contactBody)}</p></div><div><a className="button primary" href="mailto:contact@pharosmarine.kr">{t(copy.email)}<ArrowUpRight size={18}/></a><p>contact@pharosmarine.kr</p></div></div></section>
-      </>:<ProductComparison lang={lang}/>}
+      <section id="contact" className="section contact"><div className="shell contact-grid"><div><p className="eyebrow">CONTACT</p><h2>{t(copy.contactTitle)}</h2><p className="body-copy">{t(copy.contactBody)}</p></div><div><div className="home-contact-actions"><a className="button primary" href={contactHref(lang)}>{t(careCopy.contactCTA)}<ArrowRight size={18}/></a><a className="button secondary" href={supportHref(lang)}>{t(careCopy.support)}<ArrowRight size={18}/></a></div><p><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} ↗</a> · contact@pharosmarine.kr</p></div></div></section>
+      </>:view==="contact"?<ContactPage lang={lang}/>:view==="support"?<SupportPage lang={lang}/>:<ProductComparison lang={lang}/>}
     </main>
-    <footer className="shell footer"><a className="brand" href={homeHref("top")}><Image src="/images/pharos-logo.png" alt="Pharos Marine" width={1567} height={336} className="brand-logo" unoptimized/></a><address>{t(copy.address)}</address><small>© {new Date().getFullYear()} Pharos Marine Inc.</small></footer>
+    <footer className="shell footer"><a className="brand" href={homeHref("top")}><Image src="/images/pharos-logo.png" alt="Pharos Marine" width={1567} height={336} className="brand-logo" unoptimized/></a><address>{t(copy.address)}</address><div className="footer-links"><a href={contactHref(lang)}>{t(careCopy.contact)}</a><a href={supportHref(lang)}>{t(careCopy.support)}</a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} <ArrowUpRight size={13}/></a></div><small>© {new Date().getFullYear()} Pharos Marine Inc.</small></footer>
     {open&&<aside className="chat-panel" aria-label={t(copy.chatTitle)}><div className="chat-header"><MessageCircle size={21}/><strong>{t(copy.chatTitle)}</strong><button type="button" aria-label="Close chat" onClick={()=>setOpen(false)}><X size={22}/></button></div><div className="chat-messages" ref={chatRef} aria-live="polite"><div className="message assistant">{t(copy.chatIntro)}</div>{messages.length===0&&<button type="button" className="chat-suggestion" onClick={()=>send(undefined,t(copy.chatExample))}>{t(copy.chatExample)}</button>}{messages.map((m,i)=><div className={"message "+m.role} key={i}>{m.content}</div>)}{busy&&<div className="message assistant">{t(copy.chatting)}</div>}{error&&<div className="message assistant" role="alert">{t(copy.unavailable)}</div>}</div><form className="chat-form" onSubmit={send}><input aria-label={t(copy.chatPlaceholder)} placeholder={t(copy.chatPlaceholder)} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1000}/><button disabled={busy||!question.trim()} aria-label="Send" type="submit"><Send size={18}/></button></form><p className="chat-note">{t(copy.chatNote)}</p></aside>}
     <button className="chat-launch" type="button" aria-label={t(copy.chatTitle)} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X size={23}/>:<MessageCircle size={24}/>}<span>{t(copy.chatTitle)}</span></button>
   </>;

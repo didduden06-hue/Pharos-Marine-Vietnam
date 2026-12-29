@@ -4,6 +4,7 @@ import Image from "next/image";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Mail, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { copy, products, specLabels, tr, type Lang } from "./content";
+import { contactHref } from "./customer-care";
 
 type Product = typeof products[number];
 type Words = Parameters<typeof tr>[0];
@@ -93,7 +94,7 @@ export function ProductDialog({product, lang, onClose}: {product: Product; lang:
           <p className="body-copy">{t(product.description)}</p>
           <h3 className="detail-spec-title">{t(ui.summary)}</h3>
           <dl className="detail-specs">{[0,1,2,4,5,6].map(i=><div key={i}><dt>{t(specLabels[i])}</dt><dd>{t(product.specs[i])}</dd></div>)}</dl>
-          <div className="detail-actions"><a href={"mailto:contact@pharosmarine.kr?subject="+encodeURIComponent("Pharos Marine — "+t(product.name))} className="button primary">{t(ui.request)}<Mail size={17}/></a><a href={compareLink(lang,product)} className="button outline-button">{t(ui.compare)}<ArrowRight size={16}/></a></div>
+          <div className="detail-actions"><a href={contactHref(lang,product.id)} className="button primary">{t(ui.request)}<Mail size={17}/></a><a href={compareLink(lang,product)} className="button outline-button">{t(ui.compare)}<ArrowRight size={16}/></a></div>
           <a className="text-link" href={officialProduct(product)} target="_blank" rel="noreferrer">{t(copy.official)}<ArrowUpRight size={16}/></a>
         </div>
       </div>
@@ -141,7 +142,7 @@ export function ProductComparison({lang}: {lang:Lang}) {
           <h2>{t(p.name)}</h2>
           <p className="comparison-desc">{t(p.description)}</p>
           <button type="button" className="text-link" onClick={()=>setActive(p)}>{t(ui.detail)}<ArrowRight size={16}/></button>
-          <a className="button primary comparison-request" href={"mailto:contact@pharosmarine.kr?subject="+encodeURIComponent("Pharos Marine — "+t(p.name))}>{t(ui.request)}<Mail size={16}/></a>
+          <a className="button primary comparison-request" href={contactHref(lang,p.id)}>{t(ui.request)}<Mail size={16}/></a>
         </article>)}
       </div>
       <div className="compare-specs" id="specifications"><h2>{t(ui.specifications)}</h2>
