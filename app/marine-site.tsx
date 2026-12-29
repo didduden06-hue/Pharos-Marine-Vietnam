@@ -5,6 +5,7 @@ import { useEffect, useState, useRef, type FormEvent } from "react";
 import { copy, tr, news, values, type Lang } from "./content";
 
 import { ProductLineup, ProductComparison } from "./product-experience";
+import { PropulsionField } from "./propulsion-field";
 import { careCopy, ContactPage, SupportPage, SupportMenu, contactHref, supportHref } from "./customer-care";
 
 const links = ["about","products","compare","news","contact"];
@@ -26,6 +27,46 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
   useEffect(()=>{const q=new URLSearchParams(location.search).get("lang");const stored=localStorage.getItem("pharos-language");const v=q||stored;if(v==="ko"||v==="en"||v==="vi")setLang(v);},[]);
   useEffect(()=>{document.documentElement.lang=lang;},[lang]);
   useEffect(()=>{chatRef.current?.scrollTo({top:chatRef.current.scrollHeight,behavior:"smooth"});},[messages,busy,open]);
+  // Animate each section once as it enters view; retain fully usable content with reduced motion.
+  useEffect(()=>{
+    if(!("IntersectionObserver" in window)||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const selectors=[
+      ".lineup-heading",".lineup-item",".about-grid > div:first-child",".about-media",
+      ".value-card",".news-list a",".contact-grid > div",".comparison-heading",
+      ".comparison-board",".care-hero-grid > div",".care-section-head",".enquiry-card",
+      ".support-product",".support-topic",".support-steps > div",".care-side",".request-box",".care-faq details"
+    ].join(",");
+    const nodes=Array.from(document.querySelectorAll<HTMLElement>(selectors));
+    const groups=new WeakMap<Element,number>();
+    const reveal=(element:HTMLElement)=>{
+      element.classList.remove("motion-pending");
+      element.classList.add("motion-entered");
+    };
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){
+        reveal(entry.target as HTMLElement);
+        observer.unobserve(entry.target);
+      }
+    },{threshold:0.025,rootMargin:"0px 0px 20px 0px"});
+    for(const node of nodes){
+      const parent=node.parentElement!;
+      const index=groups.get(parent)||0;
+      groups.set(parent,index+1);
+      node.style.setProperty("--motion-delay",Math.min(index%5,4)*65+"ms");
+      if(node.getBoundingClientRect().top>window.innerHeight+12)node.classList.add("motion-pending");
+      observer.observe(node);
+    }
+    const onFocus=(event:FocusEvent)=>{
+      const pending=(event.target as HTMLElement|null)?.closest<HTMLElement>(".motion-pending");
+      if(pending){reveal(pending);observer.unobserve(pending);}
+    };
+    document.addEventListener("focusin",onFocus);
+    return ()=>{
+      observer.disconnect();
+      document.removeEventListener("focusin",onFocus);
+      for(const node of nodes){node.classList.remove("motion-pending","motion-entered");node.style.removeProperty("--motion-delay");}
+    };
+  },[view]);
   const homeHref=(id:string)=>isHome?"#"+id:"/?lang="+lang+"#"+id;
   const navHref=(id:string)=>id==="compare"?"/compare?lang="+lang:id==="contact"?contactHref(lang):homeHref(id);
   function chooseLanguage(value:Lang){setLang(value);localStorage.setItem("pharos-language",value);const url=new URL(location.href);url.searchParams.set("lang",value);history.replaceState({}, "",url);setMenu(false);setSupportMenu(false);}
@@ -47,15 +88,22 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
       {menu&&<nav id="mobile-nav" className="mobile-nav">{links.map((id,i)=><a key={id} href={navHref(id)} onClick={()=>setMenu(false)}>{t(copy.nav[i])}<ArrowRight size={16}/></a>)}<a href={supportHref(lang)} onClick={()=>setMenu(false)}>{t(careCopy.support)}<ArrowRight size={16}/></a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)}<ArrowUpRight size={16}/></a></nav>}
     </div></header>
     <main id="main">
-      {isHome?<><section className="hero" id="top"><div className="hero-image" aria-hidden="true"/><div className="hero-overlay"/><div className="shell hero-inner">
-        <p className="eyebrow hero-eyebrow"><span className="signal-dot"/>{t(copy.welcome)}</p>
-        <h1>{t(copy.headline)}<br/><span>{t(copy.headline2)}</span></h1>
-        <p className="hero-intro">{t(copy.intro)}</p>
-        <div className="hero-actions"><a className="button primary" href="#about">{t(copy.learn)}<ArrowDown size={17}/></a><a className="button secondary" href="#products">{t(copy.explore)}<ArrowRight size={17}/></a></div>
-      </div><span className="hero-note">PHAROS MARINE · KOREA / VIETNAM</span></section>
+      {isHome?<><section className="hero" id="top"><div className="shell hero-inner">
+        <div className="hero-copy">
+          <p className="eyebrow hero-eyebrow"><span className="signal-dot"/>{t(copy.welcome)}</p>
+          <h1>{t(copy.headline)}<br/><span>{t(copy.headline2)}</span></h1>
+          <p className="hero-intro">{t(copy.intro)}</p>
+          <div className="hero-actions"><a className="button primary" href="#about">{t(copy.learn)}<ArrowDown size={17}/></a><a className="button secondary" href="#products">{t(copy.explore)}<ArrowRight size={17}/></a></div>
+          <p className="hero-note">PHAROS MARINE · KOREA / VIETNAM</p>
+        </div>
+        <figure className="hero-visual">
+          <PropulsionField/>
+          <figcaption><span/>{tr(["림구동 추진 시스템","Rim-driven propulsion","Hệ động lực vành"],lang)}</figcaption>
+        </figure>
+      </div></section>
       <ProductLineup lang={lang}/>
       <section id="about" className="section shell">
-        <div className="about-grid"><div><p className="eyebrow">ABOUT PHAROS</p><h2>{t(copy.aboutTitle)}</h2><p className="body-copy">{t(copy.aboutBody)}</p><a className="text-link" href="https://pharosmarine.kr/#about-company" target="_blank" rel="noreferrer">{t(copy.aboutLink)}<ArrowUpRight size={17}/></a></div><figure className="about-picture"><Image src="/images/on-water.jpg" alt={t(copy.caption)} fill sizes="(max-width: 800px) 100vw, 50vw"/><figcaption>{t(copy.caption)}</figcaption></figure></div>
+        <div className="about-grid"><div><p className="eyebrow">ABOUT PHAROS</p><h2>{t(copy.aboutTitle)}</h2><p className="body-copy">{t(copy.aboutBody)}</p><a className="text-link" href="https://pharosmarine.kr/#about-company" target="_blank" rel="noreferrer">{t(copy.aboutLink)}<ArrowUpRight size={17}/></a></div><div className="about-media"><figure className="about-picture"><Image src="/images/on-water.jpg" alt={t(copy.caption)} fill sizes="(max-width: 800px) 100vw, 50vw"/><figcaption>{t(copy.caption)}</figcaption></figure><figure className="river-picture"><Image src="/images/vietnam-river.jpg" alt={tr(["베트남 수로 환경을 표현한 이미지","Illustration of Vietnamese waterways","Hình minh họa đường thủy Việt Nam"],lang)} fill sizes="(max-width: 800px) 100vw, 50vw"/><figcaption>{tr(["베트남 수로 환경 이미지 (예시)","Vietnam waterways (illustrative image)","Đường thủy Việt Nam (hình minh họa)"],lang)}</figcaption></figure></div></div>
         <div className="value-grid">{values.map((v,i)=>{const Icon=[Leaf,Settings2,Globe2][i];return <div className="value-card" key={i}><Icon size={28} strokeWidth={1.5}/><h3>{t(v.title)}</h3><p>{t(v.body)}</p></div>})}</div>
       </section>
       <section id="news" className="section tint"><div className="shell"><p className="eyebrow">FIELD NOTES</p><h2>{t(copy.newsTitle)}</h2><div className="news-list">{news.map(n=><a key={n.url} href={n.url} target="_blank" rel="noreferrer"><time dateTime={n.date}>{n.date}</time><strong>{t(n.title)}</strong><small>{n.publisher}</small><ArrowUpRight size={19}/></a>)}</div></div></section>
