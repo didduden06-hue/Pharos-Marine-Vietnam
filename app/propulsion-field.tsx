@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 
 const palette = [
-  "124, 78, 255",
-  "159, 112, 255",
-  "205, 170, 255",
-  "114, 138, 255",
-  "96, 232, 212",
-  "255, 185, 78",
-  "238, 228, 255",
+  "44, 128, 119",
+  "72, 192, 176",
+  "139, 245, 219",
+  "88, 205, 198",
+  "103, 236, 209",
+  "233, 255, 249",
+  "194, 255, 235",
 ];
 
 type Particle = {
@@ -39,9 +39,9 @@ function createParticles() {
     const section = random() * Math.PI * 2;
     const ripple = Math.sin(angle * 8 + section * 1.5) * 0.009;
     const radius = 0.635 + Math.cos(section) * (0.022 + random() * 0.051) + ripple;
-    const warm = Math.cos(angle + 0.7) > 0.55 && random() < 0.33;
+    const highlight = Math.cos(angle + 0.7) > 0.55 && random() < 0.33;
     const cool = Math.sin(angle) > 0.35 && random() < 0.21;
-    const color = warm ? 5 : cool ? 4 : random() < 0.11 ? 6 : Math.floor(random() * 4);
+    const color = highlight ? 5 : cool ? 4 : random() < 0.11 ? 6 : Math.floor(random() * 4);
     point(Math.cos(angle) * radius, Math.sin(angle) * radius, Math.sin(section) * 0.115, color, 0.44 + random() * 0.54, 0.42 + random() * 1.1);
   }
 
@@ -82,12 +82,13 @@ export function PropulsionField() {
     let visible = true;
     let frame = 0;
     let lastDraw = 0;
+    let elapsed = 0;
 
     function draw(time: number) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
 
-      const scale = Math.min(width * 0.68, height * 0.7);
+      const scale = Math.min(width * 0.70, height * 0.72);
       const centerX = width * 0.52;
       const centerY = height * 0.49;
       const rotation = -0.38 + Math.sin(time * 0.00032) * 0.058;
@@ -96,18 +97,20 @@ export function PropulsionField() {
       const sinRotation = Math.sin(rotation);
       const cosTilt = Math.cos(tilt);
       const sinTilt = Math.sin(tilt);
-      const spin = time * 0.000035;
+      const spin = time * 0.000115;
       const cosSpin = Math.cos(spin);
       const sinSpin = Math.sin(spin);
 
       const halo = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, scale * 0.83);
-      halo.addColorStop(0, "rgba(95, 48, 192, .09)");
-      halo.addColorStop(0.63, "rgba(83, 46, 169, .06)");
+      halo.addColorStop(0, "rgba(67, 189, 161, .055)");
+      halo.addColorStop(0.63, "rgba(55, 154, 145, .045)");
       halo.addColorStop(1, "rgba(0, 0, 0, 0)");
       context.fillStyle = halo;
       context.fillRect(0, 0, width, height);
 
-      for (const particle of particles) {
+      const stride = width < 480 ? 2 : 1;
+      for (let pi=0; pi<particles.length; pi+=stride) {
+        const particle = particles[pi];
         const orbitX = particle.x * cosSpin - particle.y * sinSpin;
         const orbitY = particle.x * sinSpin + particle.y * cosSpin;
         const projectedX = orbitX * cosTilt + particle.z * sinTilt;
@@ -135,8 +138,10 @@ export function PropulsionField() {
     }
 
     function animate(time: number) {
+      if (!lastDraw) lastDraw = time;
       if (time - lastDraw >= 41) {
-        draw(time);
+        elapsed += Math.min(time-lastDraw,85);
+        draw(elapsed);
         lastDraw = time;
       }
       frame = requestAnimationFrame(animate);
@@ -144,6 +149,7 @@ export function PropulsionField() {
 
     function updateAnimation() {
       cancelAnimationFrame(frame);
+      lastDraw = 0;
       if (visible && !reducedMotion.matches && !document.hidden) {
         frame = requestAnimationFrame(animate);
       } else if (visible) {
@@ -160,7 +166,7 @@ export function PropulsionField() {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      draw(0);
+      draw(reducedMotion.matches ? 0 : elapsed);
     }
 
     const resizeObserver = new ResizeObserver(resize);
