@@ -4,15 +4,15 @@ import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Leaf, Settings2, Glob
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { copy, tr, news, values, type Lang } from "./content";
 
-import { ProductLineup, ProductComparison } from "./product-experience";
-import { PropulsionField } from "./propulsion-field";
+import { ProductLineup, ProductComparison, ProductDetail } from "./product-experience";
+import { PropulsionField, CursorWake } from "./propulsion-field";
 import { careCopy, ContactPage, SupportPage, SupportMenu, contactHref, supportHref } from "./customer-care";
 
 const links = ["about","products","compare","news","contact"];
 const languages = [{id:"ko",label:"한국어"},{id:"en",label:"English"},{id:"vi",label:"Tiếng Việt"}] as const;
 type Message = { role: "user" | "assistant"; content: string };
 
-export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contact"|"support"}) {
+export default function MarineSite({view="home",productId}:{view?:"home"|"compare"|"contact"|"support"|"product";productId?:string}) {
   const isHome=view==="home";
   const [lang,setLang]=useState<Lang>("ko");
   const [menu,setMenu]=useState(false);
@@ -33,7 +33,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
     const selectors=[
       ".lineup-heading",".lineup-item",".about-grid > div:first-child",".about-media",
       ".value-card",".news-list a",".contact-grid > div",".comparison-heading",
-      ".comparison-product",".care-hero-grid > div",".care-section-head",".enquiry-card",
+      ".comparison-product",".product-page-head",".product-page-layout > div",".sound-card",".care-hero-grid > div",".care-section-head",".enquiry-card",
       ".support-product",".support-topic",".support-steps > div",".care-side",".request-box",".care-faq details"
     ].join(",");
     const nodes=Array.from(document.querySelectorAll<HTMLElement>(selectors));
@@ -79,6 +79,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
     }catch{setError("unavailable");}finally{setBusy(false);}
   }
   return <>
+    <CursorWake/>
     <a className="skip-link" href="#main">{t(copy.skip)}</a>
     <header className="site-header"><div className="shell nav-shell">
       <a href={homeHref("top")} className="brand" onClick={()=>setMenu(false)}><span className="brand-logo" role="img" aria-label="Pharos Marine"/></a>
@@ -107,7 +108,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
       </section>
       <section id="news" className="section tint"><div className="shell"><p className="eyebrow">FIELD NOTES</p><h2>{t(copy.newsTitle)}</h2><div className="news-list">{news.map(n=><a key={n.url} href={n.url} target="_blank" rel="noreferrer"><time dateTime={n.date}>{n.date}</time><strong>{t(n.title)}</strong><small>{n.publisher}</small><ArrowUpRight size={19}/></a>)}</div></div></section>
       <section id="contact" className="section contact"><div className="shell contact-grid"><div><p className="eyebrow">CONTACT</p><h2>{t(copy.contactTitle)}</h2><p className="body-copy">{t(copy.contactBody)}</p></div><div><div className="home-contact-actions"><a className="button primary" href={contactHref(lang)}>{t(careCopy.contactCTA)}<ArrowRight size={18}/></a><a className="button secondary" href={supportHref(lang)}>{t(careCopy.support)}<ArrowRight size={18}/></a></div><p><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} ↗</a> · contact@pharosmarine.kr</p></div></div></section>
-      </>:view==="contact"?<ContactPage lang={lang}/>:view==="support"?<SupportPage lang={lang}/>:<ProductComparison lang={lang}/>}
+      </>:view==="contact"?<ContactPage lang={lang}/>:view==="support"?<SupportPage lang={lang}/>:view==="product"&&productId?<ProductDetail productId={productId} lang={lang}/>:<ProductComparison lang={lang}/>}
     </main>
     <footer className="shell footer"><a className="brand" href={homeHref("top")}><span className="brand-logo" role="img" aria-label="Pharos Marine"/></a><address>{t(copy.address)}</address><div className="footer-links"><a href={contactHref(lang)}>{t(careCopy.contact)}</a><a href={supportHref(lang)}>{t(careCopy.support)}</a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} <ArrowUpRight size={13}/></a></div><small>© {new Date().getFullYear()} Pharos Marine Inc.</small></footer>
     {open&&<aside className="chat-panel" aria-label={t(copy.chatTitle)}><div className="chat-header"><MessageCircle size={21}/><strong>{t(copy.chatTitle)}</strong><button type="button" aria-label="Close chat" onClick={()=>setOpen(false)}><X size={22}/></button></div><div className="chat-messages" ref={chatRef} aria-live="polite"><div className="message assistant">{t(copy.chatIntro)}</div>{messages.length===0&&<button type="button" className="chat-suggestion" onClick={()=>send(undefined,t(copy.chatExample))}>{t(copy.chatExample)}</button>}{messages.map((m,i)=><div className={"message "+m.role} key={i}>{m.content}</div>)}{busy&&<div className="message assistant">{t(copy.chatting)}</div>}{error&&<div className="message assistant" role="alert">{t(error==="rate_limit"?["잠시 후 다시 질문해 주세요.","Please wait a moment before trying again.","Vui lòng đợi một lát rồi thử lại."]:error==="verification"?["AI 제공사 계정 확인이 필요합니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","The AI provider account needs verification. Please use official product details or email support.","Tài khoản nhà cung cấp AI cần được xác minh. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:error==="credits"?["AI 서비스 이용 한도 또는 크레딧이 부족합니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","The AI service has reached its credit or usage limit. Please use official product details or email support.","Dịch vụ AI đã đạt giới hạn tín dụng hoặc sử dụng. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:error==="auth"?["AI 서버 인증 설정을 확인해야 합니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","The AI server authentication needs configuration. Please use official product details or email support.","Máy chủ AI cần cấu hình xác thực. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:copy.unavailable)}</div>}</div><form className="chat-form" onSubmit={send}><input aria-label={t(copy.chatPlaceholder)} placeholder={t(copy.chatPlaceholder)} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1000}/><button disabled={busy||!question.trim()} aria-label="Send" type="submit"><Send size={18}/></button></form><p className="chat-note">{t(copy.chatNote)}</p></aside>}
