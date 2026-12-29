@@ -54,7 +54,7 @@ const compareLink = (lang: Lang, product?: Product) => "/compare?lang=" + lang +
 function ProductVisual({product, lang, className = ""}: {product: Product; lang: Lang; className?: string}) {
   const height = product.id === "elec" ? 1131 : 900;
   return <div className={"product-visual visual-" + product.id + " " + className}>
-    <Image src={product.image} alt={tr(product.name,lang)} width={1600} height={height} sizes="(max-width: 600px) 45vw, (max-width: 1000px) 44vw, 480px"/>
+    <Image src={product.image} alt={tr(product.name,lang)} width={1600} height={height} sizes="(max-width: 550px) 90vw, (max-width: 1000px) 46vw, 540px"/>
   </div>;
 }
 
@@ -136,7 +136,7 @@ export function ProductComparison({lang}: {lang:Lang}) {
     <div className="comparison-scroll"><div className={"comparison-board comparison-count-"+ids.length}>
       <div className="comparison-products" style={{gridTemplateColumns:"repeat("+ids.length+",minmax(0,1fr))"}}>
         {chosen.map((p,i)=><article className="comparison-product" key={i}>
-          <label className="compare-select"><span className="sr-only">{t(ui.choose)} {i+1}</span><select aria-label={t(ui.choose)+" "+(i+1)} value={p.id} onChange={e=>change(i,e.target.value)}>{products.map(option=><option key={option.id} value={option.id}>{t(option.name)}</option>)}</select><ChevronDown size={18} aria-hidden="true"/></label>
+          <label className="compare-select"><span className="sr-only">{t(ui.choose)} {i+1}</span><select aria-label={t(ui.choose)+" "+(i+1)} value={p.id} onChange={e=>change(i,e.target.value)}>{products.map(option=><option key={option.id} value={option.id}>{t(option.name)}</option>)}</select><span className="selected-product-name" aria-hidden="true">{t(p.name)}</span><ChevronDown size={18} aria-hidden="true"/></label>
           <div className="comparison-visual" key={p.id}><ProductVisual product={p} lang={lang}/></div>
           <p className="comparison-energy">{t(types[p.id])}</p>
           <h2>{t(p.name)}</h2>

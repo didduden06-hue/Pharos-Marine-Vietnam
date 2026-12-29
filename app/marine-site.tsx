@@ -21,7 +21,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
   const [messages,setMessages]=useState<Message[]>([]);
   const [question,setQuestion]=useState("");
   const [busy,setBusy]=useState(false);
-  const [error,setError]=useState(false);
+  const [error,setError]=useState<string|null>(null);
   const chatRef=useRef<HTMLDivElement>(null);
   const t=(value: Parameters<typeof tr>[0])=>tr(value,lang);
   useEffect(()=>{const q=new URLSearchParams(location.search).get("lang");const stored=localStorage.getItem("pharos-language");const v=q||stored;if(v==="ko"||v==="en"||v==="vi")setLang(v);},[]);
@@ -33,7 +33,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
     const selectors=[
       ".lineup-heading",".lineup-item",".about-grid > div:first-child",".about-media",
       ".value-card",".news-list a",".contact-grid > div",".comparison-heading",
-      ".comparison-board",".care-hero-grid > div",".care-section-head",".enquiry-card",
+      ".comparison-product",".care-hero-grid > div",".care-section-head",".enquiry-card",
       ".support-product",".support-topic",".support-steps > div",".care-side",".request-box",".care-faq details"
     ].join(",");
     const nodes=Array.from(document.querySelectorAll<HTMLElement>(selectors));
@@ -53,8 +53,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
       const index=groups.get(parent)||0;
       groups.set(parent,index+1);
       node.style.setProperty("--motion-delay",Math.min(index%5,4)*65+"ms");
-      if(node.getBoundingClientRect().top>window.innerHeight+12)node.classList.add("motion-pending");
-      observer.observe(node);
+      if(node.getBoundingClientRect().top>window.innerHeight+12){node.classList.add("motion-pending");observer.observe(node);}
     }
     const onFocus=(event:FocusEvent)=>{
       const pending=(event.target as HTMLElement|null)?.closest<HTMLElement>(".motion-pending");
@@ -72,17 +71,17 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
   function chooseLanguage(value:Lang){setLang(value);localStorage.setItem("pharos-language",value);const url=new URL(location.href);url.searchParams.set("lang",value);history.replaceState({}, "",url);setMenu(false);setSupportMenu(false);}
   async function send(e?:FormEvent, suggestion?:string){
     e?.preventDefault(); const content=(suggestion||question).trim();if(!content||busy)return;
-    const next:Message[]=[...messages,{role:"user",content}];setMessages(next);setQuestion("");setBusy(true);setError(false);
+    const next:Message[]=[...messages,{role:"user",content}];setMessages(next);setQuestion("");setBusy(true);setError(null);
     try{
       const res=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lang,messages:next.slice(-8)})});
-      const data=await res.json();if(!res.ok||typeof data.answer!=="string")throw new Error("unavailable");
+      const data=await res.json();if(!res.ok||typeof data.answer!=="string"){setError(typeof data.code==="string"?data.code:"unavailable");return;}
       setMessages(prev=>[...prev,{role:"assistant",content:data.answer}]);
-    }catch{setError(true);}finally{setBusy(false);}
+    }catch{setError("unavailable");}finally{setBusy(false);}
   }
   return <>
     <a className="skip-link" href="#main">{t(copy.skip)}</a>
     <header className="site-header"><div className="shell nav-shell">
-      <a href={homeHref("top")} className="brand" onClick={()=>setMenu(false)}><Image src="/images/pharos-logo.png" alt="Pharos Marine" width={1567} height={336} className="brand-logo" priority unoptimized/></a>
+      <a href={homeHref("top")} className="brand" onClick={()=>setMenu(false)}><span className="brand-logo" role="img" aria-label="Pharos Marine"/></a>
       <nav className="desktop-nav" aria-label="Navigation">{links.map((id,i)=><a key={id} href={navHref(id)}>{t(copy.nav[i])}</a>)}<div className="nav-support" onMouseEnter={()=>setSupportMenu(true)} onMouseLeave={()=>setSupportMenu(false)} onKeyDown={e=>{if(e.key==="Escape")setSupportMenu(false);}}><a href={supportHref(lang)}>{t(careCopy.support)}</a><button type="button" className="support-menu-toggle" aria-label={t(careCopy.support)} aria-expanded={supportMenu} aria-controls="desktop-support-menu" onClick={()=>setSupportMenu(v=>!v)}><ChevronDown size={14}/></button>{supportMenu&&<SupportMenu lang={lang} onClose={()=>setSupportMenu(false)}/>}</div></nav>
       <div className="nav-actions"><a className="nav-official" href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)}<ArrowUpRight size={14}/></a><div className="language-control"><Globe2 size={17}/><select aria-label="Language" value={lang} onChange={e=>chooseLanguage(e.target.value as Lang)}>{languages.map(l=><option lang={l.id} value={l.id} key={l.id}>{l.label}</option>)}</select></div><button type="button" className="menu-toggle" aria-label={menu?"Close menu":"Open menu"} aria-expanded={menu} aria-controls="mobile-nav" onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button></div>
       {menu&&<nav id="mobile-nav" className="mobile-nav">{links.map((id,i)=><a key={id} href={navHref(id)} onClick={()=>setMenu(false)}>{t(copy.nav[i])}<ArrowRight size={16}/></a>)}<a href={supportHref(lang)} onClick={()=>setMenu(false)}>{t(careCopy.support)}<ArrowRight size={16}/></a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)}<ArrowUpRight size={16}/></a></nav>}
@@ -91,7 +90,7 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
       {isHome?<><section className="hero" id="top"><div className="shell hero-inner">
         <div className="hero-copy">
           <p className="eyebrow hero-eyebrow"><span className="signal-dot"/>{t(copy.welcome)}</p>
-          <h1>{t(copy.headline)}<br/><span>{t(copy.headline2)}</span></h1>
+          <h1><span className="hero-line">{t(copy.headline)}</span><span className="hero-line hero-accent">{t(copy.headline2)}</span></h1>
           <p className="hero-intro">{t(copy.intro)}</p>
           <div className="hero-actions"><a className="button primary" href="#about">{t(copy.learn)}<ArrowDown size={17}/></a><a className="button secondary" href="#products">{t(copy.explore)}<ArrowRight size={17}/></a></div>
           <p className="hero-note">PHAROS MARINE · KOREA / VIETNAM</p>
@@ -110,8 +109,8 @@ export default function MarineSite({view="home"}:{view?:"home"|"compare"|"contac
       <section id="contact" className="section contact"><div className="shell contact-grid"><div><p className="eyebrow">CONTACT</p><h2>{t(copy.contactTitle)}</h2><p className="body-copy">{t(copy.contactBody)}</p></div><div><div className="home-contact-actions"><a className="button primary" href={contactHref(lang)}>{t(careCopy.contactCTA)}<ArrowRight size={18}/></a><a className="button secondary" href={supportHref(lang)}>{t(careCopy.support)}<ArrowRight size={18}/></a></div><p><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} ↗</a> · contact@pharosmarine.kr</p></div></div></section>
       </>:view==="contact"?<ContactPage lang={lang}/>:view==="support"?<SupportPage lang={lang}/>:<ProductComparison lang={lang}/>}
     </main>
-    <footer className="shell footer"><a className="brand" href={homeHref("top")}><Image src="/images/pharos-logo.png" alt="Pharos Marine" width={1567} height={336} className="brand-logo" unoptimized/></a><address>{t(copy.address)}</address><div className="footer-links"><a href={contactHref(lang)}>{t(careCopy.contact)}</a><a href={supportHref(lang)}>{t(careCopy.support)}</a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} <ArrowUpRight size={13}/></a></div><small>© {new Date().getFullYear()} Pharos Marine Inc.</small></footer>
-    {open&&<aside className="chat-panel" aria-label={t(copy.chatTitle)}><div className="chat-header"><MessageCircle size={21}/><strong>{t(copy.chatTitle)}</strong><button type="button" aria-label="Close chat" onClick={()=>setOpen(false)}><X size={22}/></button></div><div className="chat-messages" ref={chatRef} aria-live="polite"><div className="message assistant">{t(copy.chatIntro)}</div>{messages.length===0&&<button type="button" className="chat-suggestion" onClick={()=>send(undefined,t(copy.chatExample))}>{t(copy.chatExample)}</button>}{messages.map((m,i)=><div className={"message "+m.role} key={i}>{m.content}</div>)}{busy&&<div className="message assistant">{t(copy.chatting)}</div>}{error&&<div className="message assistant" role="alert">{t(copy.unavailable)}</div>}</div><form className="chat-form" onSubmit={send}><input aria-label={t(copy.chatPlaceholder)} placeholder={t(copy.chatPlaceholder)} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1000}/><button disabled={busy||!question.trim()} aria-label="Send" type="submit"><Send size={18}/></button></form><p className="chat-note">{t(copy.chatNote)}</p></aside>}
+    <footer className="shell footer"><a className="brand" href={homeHref("top")}><span className="brand-logo" role="img" aria-label="Pharos Marine"/></a><address>{t(copy.address)}</address><div className="footer-links"><a href={contactHref(lang)}>{t(careCopy.contact)}</a><a href={supportHref(lang)}>{t(careCopy.support)}</a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} <ArrowUpRight size={13}/></a></div><small>© {new Date().getFullYear()} Pharos Marine Inc.</small></footer>
+    {open&&<aside className="chat-panel" aria-label={t(copy.chatTitle)}><div className="chat-header"><MessageCircle size={21}/><strong>{t(copy.chatTitle)}</strong><button type="button" aria-label="Close chat" onClick={()=>setOpen(false)}><X size={22}/></button></div><div className="chat-messages" ref={chatRef} aria-live="polite"><div className="message assistant">{t(copy.chatIntro)}</div>{messages.length===0&&<button type="button" className="chat-suggestion" onClick={()=>send(undefined,t(copy.chatExample))}>{t(copy.chatExample)}</button>}{messages.map((m,i)=><div className={"message "+m.role} key={i}>{m.content}</div>)}{busy&&<div className="message assistant">{t(copy.chatting)}</div>}{error&&<div className="message assistant" role="alert">{t(error==="rate_limit"?["잠시 후 다시 질문해 주세요.","Please wait a moment before trying again.","Vui lòng đợi một lát rồi thử lại."]:error==="verification"||error==="credits"||error==="auth"?["AI 서비스 연결을 확인 중입니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","AI service configuration needs attention. Please use official product details or email support.","Dịch vụ AI cần được xác minh. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:copy.unavailable)}</div>}</div><form className="chat-form" onSubmit={send}><input aria-label={t(copy.chatPlaceholder)} placeholder={t(copy.chatPlaceholder)} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1000}/><button disabled={busy||!question.trim()} aria-label="Send" type="submit"><Send size={18}/></button></form><p className="chat-note">{t(copy.chatNote)}</p></aside>}
     <button className="chat-launch" type="button" aria-label={t(copy.chatTitle)} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X size={23}/>:<MessageCircle size={24}/>}<span>{t(copy.chatTitle)}</span></button>
   </>;
 }
