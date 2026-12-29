@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { ArrowDown, ArrowRight, ArrowUpRight, ChevronDown, Leaf, Settings2, Globe2, Menu, X, MessageCircle, Send } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight, ChevronDown, Leaf, Settings2, Globe2, Menu, X, MessageCircle, Send } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { copy, tr, news, values, type Lang } from "./content";
 
@@ -18,6 +18,7 @@ export default function MarineSite({view="home",productId}:{view?:"home"|"compar
   const [menu,setMenu]=useState(false);
   const [supportMenu,setSupportMenu]=useState(false);
   const [open,setOpen]=useState(false);
+  const [canScrollTop,setCanScrollTop]=useState(false);
   const [messages,setMessages]=useState<Message[]>([]);
   const [question,setQuestion]=useState("");
   const [busy,setBusy]=useState(false);
@@ -26,6 +27,18 @@ export default function MarineSite({view="home",productId}:{view?:"home"|"compar
   const t=(value: Parameters<typeof tr>[0])=>tr(value,lang);
   useEffect(()=>{const q=new URLSearchParams(location.search).get("lang");const stored=localStorage.getItem("pharos-language");const v=q||stored;if(v==="ko"||v==="en"||v==="vi")setLang(v);},[]);
   useEffect(()=>{document.documentElement.lang=lang;},[lang]);
+  useEffect(()=>{
+    const update=()=>setCanScrollTop(window.scrollY>220);
+    update();
+    window.addEventListener("scroll",update,{passive:true});
+    return ()=>window.removeEventListener("scroll",update);
+  },[]);
+  function scrollToTop(){
+    const url=new URL(location.href);
+    if(url.hash){url.hash="";history.replaceState(history.state,"",url);}
+    document.querySelector<HTMLAnchorElement>(".site-header .brand")?.focus({preventScroll:true});
+    window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  }
   useEffect(()=>{chatRef.current?.scrollTo({top:chatRef.current.scrollHeight,behavior:"smooth"});},[messages,busy,open]);
   // Animate each section once as it enters view; retain fully usable content with reduced motion.
   useEffect(()=>{
@@ -112,6 +125,9 @@ export default function MarineSite({view="home",productId}:{view?:"home"|"compar
     </main>
     <footer className="shell footer"><a className="brand" href={homeHref("top")}><span className="brand-logo" role="img" aria-label="Pharos Marine"/></a><address>{t(copy.address)}</address><div className="footer-links"><a href={contactHref(lang)}>{t(careCopy.contact)}</a><a href={supportHref(lang)}>{t(careCopy.support)}</a><a href="https://pharosmarine.kr/" target="_blank" rel="noreferrer">{t(careCopy.official)} <ArrowUpRight size={13}/></a></div><small>© {new Date().getFullYear()} Pharos Marine Inc.</small></footer>
     {open&&<aside className="chat-panel" aria-label={t(copy.chatTitle)}><div className="chat-header"><MessageCircle size={21}/><strong>{t(copy.chatTitle)}</strong><button type="button" aria-label="Close chat" onClick={()=>setOpen(false)}><X size={22}/></button></div><div className="chat-messages" ref={chatRef} aria-live="polite"><div className="message assistant">{t(copy.chatIntro)}</div>{messages.length===0&&<button type="button" className="chat-suggestion" onClick={()=>send(undefined,t(copy.chatExample))}>{t(copy.chatExample)}</button>}{messages.map((m,i)=><div className={"message "+m.role} key={i}>{m.content}</div>)}{busy&&<div className="message assistant">{t(copy.chatting)}</div>}{error&&<div className="message assistant" role="alert">{t(error==="rate_limit"?["잠시 후 다시 질문해 주세요.","Please wait a moment before trying again.","Vui lòng đợi một lát rồi thử lại."]:error==="verification"?["AI 제공사 계정 확인이 필요합니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","The AI provider account needs verification. Please use official product details or email support.","Tài khoản nhà cung cấp AI cần được xác minh. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:error==="credits"?["AI 서비스 이용 한도 또는 크레딧이 부족합니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","The AI service has reached its credit or usage limit. Please use official product details or email support.","Dịch vụ AI đã đạt giới hạn tín dụng hoặc sử dụng. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:error==="auth"?["AI 서버 인증 설정을 확인해야 합니다. 공식 제품 정보 또는 이메일 문의를 이용해 주세요.","The AI server authentication needs configuration. Please use official product details or email support.","Máy chủ AI cần cấu hình xác thực. Vui lòng xem thông tin sản phẩm hoặc liên hệ email."]:copy.unavailable)}</div>}</div><form className="chat-form" onSubmit={send}><input aria-label={t(copy.chatPlaceholder)} placeholder={t(copy.chatPlaceholder)} value={question} onChange={e=>setQuestion(e.target.value)} maxLength={1000}/><button disabled={busy||!question.trim()} aria-label="Send" type="submit"><Send size={18}/></button></form><p className="chat-note">{t(copy.chatNote)}</p></aside>}
-    <button className="chat-launch" type="button" aria-label={t(copy.chatTitle)} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X size={23}/>:<MessageCircle size={24}/>}<span>{t(copy.chatTitle)}</span></button>
+    <div className="floating-actions">
+      {canScrollTop&&!open&&<button className="back-to-top" type="button" aria-label={t(["맨 위로","Back to top","Về đầu trang"])} title={t(["맨 위로","Back to top","Về đầu trang"])} onClick={scrollToTop}><ArrowUp size={22} strokeWidth={2}/><span>TOP</span></button>}
+      <button className="chat-launch" type="button" aria-label={t(copy.chatTitle)} aria-expanded={open} onClick={()=>setOpen(!open)}>{open?<X size={23}/>:<MessageCircle size={24}/>}<span>{t(copy.chatTitle)}</span></button>
+    </div>
   </>;
 }
